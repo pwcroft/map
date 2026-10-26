@@ -14,7 +14,7 @@ const COOL_SEASON_MONTHS = ['Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
 
 const CATEGORY_ORDER = ['Camping', 'Things To Do', 'Food & Drink'];
 const CAMPING_SUBCATS = ['Public', 'Private', 'Boondocking', 'Harvest Host'];
-const THINGSTODO_SUBCATS = ['State / Nat Parks', 'Points of Interest', 'Hikes', 'Scenic Drives', 'Sites', 'Hot Springs', 'Swim Area', 'Adventures', 'Kayaking'];
+const THINGSTODO_SUBCATS = ['State / Nat Parks', 'Hikes', 'Scenic Drives', 'Sites', 'Hot Springs', 'Swim Area', 'Adventures', 'Kayaking'];
 const FOODDRINK_SUBCATS = ['Food', 'Drinks'];
 
 const CATEGORY_SUBCATS = {
@@ -37,7 +37,6 @@ const TYPE_ICONS = {
   'Camping': { 'Public': '⛺', 'Private': '🚐', 'Boondocking': '🌲', 'Harvest Host': '🚜' },
   'Things To Do': {
     'State / Nat Parks': '🌲',
-    'Points of Interest': '📍',
     'Hikes': '🥾',
     'Scenic Drives': '🚗',
     'Sites': '🏛️',
@@ -1279,6 +1278,31 @@ function migrateTripsIfNeeded() {
   if (changed) saveTrips(TRIPS);
 }
 migrateTripsIfNeeded();
+
+// One-time migration: the "Points of Interest" Things To Do type was merged into
+// "Sites" (they overlapped too much to keep separate) — rename it wherever it was
+// saved in her own data (edits to existing pins, and her own custom pins). The base
+// dataset itself was already updated directly in data.js.
+function migrateSitesPoiMergeIfNeeded() {
+  let editsChanged = false;
+  Object.keys(EDITS).forEach(id => {
+    if (EDITS[id] && EDITS[id].subcategory === 'Points of Interest') {
+      EDITS[id].subcategory = 'Sites';
+      editsChanged = true;
+    }
+  });
+  if (editsChanged) saveEdits(EDITS);
+
+  let pinsChanged = false;
+  CUSTOM_PINS.forEach(p => {
+    if (p.subcategory === 'Points of Interest') {
+      p.subcategory = 'Sites';
+      pinsChanged = true;
+    }
+  });
+  if (pinsChanged) saveCustomPins(CUSTOM_PINS);
+}
+migrateSitesPoiMergeIfNeeded();
 
 let activeTripId = null;
 let activeOptionId = null;
