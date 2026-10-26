@@ -14,7 +14,7 @@ const COOL_SEASON_MONTHS = ['Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
 
 const CATEGORY_ORDER = ['Camping', 'Things To Do', 'Food & Drink'];
 const CAMPING_SUBCATS = ['Public', 'Private', 'Boondocking', 'Harvest Host'];
-const THINGSTODO_SUBCATS = ['State / Nat Parks', 'Hikes', 'Scenic Drives', 'Sites', 'Hot Springs', 'Swim Area', 'Adventures', 'Kayaking'];
+const THINGSTODO_SUBCATS = ['State / Nat Parks', 'Hikes', 'Scenic Drives', 'Sites', 'Towns', 'Hot Springs', 'Swim Area', 'Adventures', 'Kayaking'];
 const FOODDRINK_SUBCATS = ['Food', 'Drinks'];
 
 const CATEGORY_SUBCATS = {
@@ -40,6 +40,7 @@ const TYPE_ICONS = {
     'Hikes': '🥾',
     'Scenic Drives': '🚗',
     'Sites': '🏛️',
+    'Towns': '🏘️',
     'Hot Springs': '♨️',
     'Swim Area': '🏊',
     'Adventures': '🧭',
