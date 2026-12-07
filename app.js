@@ -627,13 +627,18 @@ function renderList(pins) {
 }
 
 // ---------- Apply filters / render ----------
-function applyFilters() {
-  updateSubfilterSectionVisibility();
+function currentlyMatchingPins() {
   // Synthetic hike-ref pins (mirrored from a campground's nearby-hikes list so they can be
   // added as trip activities) sit at the same coordinates as their campground and don't
   // belong in the main browse/search experience — they're reached from the trip planner only.
   const all = allPins().filter(p => !p.is_hike_ref);
-  const filtered = all.filter(passesFilters);
+  return all.filter(passesFilters);
+}
+
+function applyFilters() {
+  updateSubfilterSectionVisibility();
+  const all = allPins().filter(p => !p.is_hike_ref);
+  const filtered = currentlyMatchingPins();
   document.getElementById('result-count').textContent = filtered.length + ' of ' + all.length + ' shown';
   if (currentView === 'map') renderMap(filtered);
   else renderList(filtered);
@@ -687,20 +692,21 @@ function buildDetailHtml(p) {
       ? Math.round(p.driving_miles_from_pleasanton) + ' mi' + (p.driving_minutes_from_pleasanton != null ? ' (~' + Math.round(p.driving_minutes_from_pleasanton / 6) / 10 + ' hr drive)' : '')
       : 'Not computed (likely over 400mi)') + '</div></div>');
   rows.push('<div class="field-row"><label>Best months</label><div id="best-months-box" class="field-static">' + bestMonthsDisplayHtml(p) + '</div></div>');
-  if (p.category === 'Camping') rows.push('<div class="field-row"><label>Towns &amp; cities within 10mi</label><div id="nearby-towns-box" class="field-static">' + townsDisplay + '</div></div>');
-  if (p.category === 'Camping' && p.park_type) rows.push('<div class="field-row"><label>Park type</label><div class="field-static">' + escapeHtml(p.park_type) + '</div></div>');
-  if (p.category === 'Camping' && p.reservation_timing) rows.push('<div class="field-row"><label>Reservation timing</label><div class="field-static">' + escapeHtml(p.reservation_timing) + '</div></div>');
-  if (p.category === 'Camping' && maxNightsText) rows.push('<div class="field-row"><label>Max nights</label><div class="field-static">' + escapeHtml(maxNightsText) + '</div></div>');
+  // Every field below shows whenever it has a value, regardless of category/type (per
+  // Laura's request) -- not gated to Camping-only or Hikes-only pins anymore, since any
+  // field can now be filled in on any pin.
+  if (townsOverride || cachedTowns || p.nearest_town_name) rows.push('<div class="field-row"><label>Towns &amp; cities within 10mi</label><div id="nearby-towns-box" class="field-static">' + townsDisplay + '</div></div>');
+  if (p.park_type) rows.push('<div class="field-row"><label>Park type</label><div class="field-static">' + escapeHtml(p.park_type) + '</div></div>');
+  if (p.reservation_timing) rows.push('<div class="field-row"><label>Reservation timing</label><div class="field-static">' + escapeHtml(p.reservation_timing) + '</div></div>');
+  if (maxNightsText) rows.push('<div class="field-row"><label>Max nights</label><div class="field-static">' + escapeHtml(maxNightsText) + '</div></div>');
   const isHikePin = p.subcategory === 'Hikes';
-  if (isHikePin && p.hike_rating != null) rows.push('<div class="field-row"><label>Rating</label><div class="field-static">★' + p.hike_rating + '</div></div>');
-  if (isHikePin && p.hike_length_miles != null) rows.push('<div class="field-row"><label>Length</label><div class="field-static">' + p.hike_length_miles + ' mi</div></div>');
-  if (isHikePin && p.hike_difficulty) rows.push('<div class="field-row"><label>Difficulty</label><div class="field-static">' + escapeHtml(p.hike_difficulty) + '</div></div>');
-  if (isHikePin && p.hike_route_type) rows.push('<div class="field-row"><label>Route type</label><div class="field-static">' + escapeHtml(p.hike_route_type) + '</div></div>');
+  if (p.hike_rating != null) rows.push('<div class="field-row"><label>Rating</label><div class="field-static">★' + p.hike_rating + '</div></div>');
+  if (p.hike_length_miles != null) rows.push('<div class="field-row"><label>Length</label><div class="field-static">' + p.hike_length_miles + ' mi</div></div>');
+  if (p.hike_difficulty) rows.push('<div class="field-row"><label>Difficulty</label><div class="field-static">' + escapeHtml(p.hike_difficulty) + '</div></div>');
+  if (p.hike_route_type) rows.push('<div class="field-row"><label>Route type</label><div class="field-static">' + escapeHtml(p.hike_route_type) + '</div></div>');
   rows.push('<div class="field-row"><label>' + (p.is_campground ? 'Visited' : 'Done') + '</label><div class="field-static">' + ((p.is_campground ? p.visited : p.done) ? 'Yes' : 'No') + '</div></div>');
-  if (p.category === 'Camping') {
-    rows.push('<div class="field-row"><label>Price per night</label><div class="field-static">' + (p.price_usd != null ? '$' + p.price_usd : '—') + '</div></div>');
-    rows.push('<div class="field-row"><label>Hookups</label><div class="field-static">' + (escapeHtml((p.hookup_types || []).join(', ')) || '—') + '</div></div>');
-  }
+  rows.push('<div class="field-row"><label>Price per night</label><div class="field-static">' + (p.price_usd != null ? '$' + p.price_usd : '—') + '</div></div>');
+  rows.push('<div class="field-row"><label>Hookups</label><div class="field-static">' + (escapeHtml((p.hookup_types || []).join(', ')) || '—') + '</div></div>');
   rows.push('<div class="field-row"><label>' + (isHikePin ? 'AllTrails link' : 'Website / booking URL') + '</label><div class="field-static">' +
     (p.url ? '<a href="' + escapeHtml(p.url) + '" target="_blank" rel="noopener">' + (isHikePin ? 'View on AllTrails &rarr;' : escapeHtml(p.url)) + '</a>' : '—') + '</div></div>');
   rows.push('<div class="field-row"><label>Notes / best sites</label><div class="field-static" style="white-space:pre-wrap;">' + (p.notes ? escapeHtml(p.notes) : '—') + '</div></div>');
@@ -832,15 +838,18 @@ function wireDetailEvents(p) {
   populateSubcatOptions(p.category, 'edit-subcat-row', 'edit-subcategory', false);
   const editSubcatSel = document.getElementById('edit-subcategory');
   if (editSubcatSel && p.subcategory) editSubcatSel.value = p.subcategory;
+  // Every field in the edit form is always available and always saved as entered, regardless
+  // of category/type (per Laura's request) -- these no longer hide anything; the hike-combo
+  // check is kept only to drive the cosmetic URL-label swap below.
   const campingFieldsEl = document.getElementById('detail-camping-fields');
-  const updateCampingFieldsVisibility = cat => { if (campingFieldsEl) campingFieldsEl.classList.toggle('hidden', cat !== 'Camping'); };
+  const updateCampingFieldsVisibility = cat => { if (campingFieldsEl) campingFieldsEl.classList.remove('hidden'); };
   updateCampingFieldsVisibility(p.category);
   const hikeFieldsEl = document.getElementById('detail-hike-fields');
   const urlLabelEl = document.getElementById('detail-url-label');
   const isHikeCombo = (cat, subcat) => cat === 'Things To Do' && subcat === 'Hikes';
   const updateHikeFieldsVisibility = (cat, subcat) => {
     const isHike = isHikeCombo(cat, subcat);
-    if (hikeFieldsEl) hikeFieldsEl.classList.toggle('hidden', !isHike);
+    if (hikeFieldsEl) hikeFieldsEl.classList.remove('hidden');
     if (urlLabelEl) urlLabelEl.textContent = isHike ? 'AllTrails (or other) link' : 'Website / booking URL';
   };
   updateHikeFieldsVisibility(p.category, p.subcategory);
@@ -877,47 +886,30 @@ function wireDetailEvents(p) {
     });
     fields.best_months = months.length ? months : null;
     fields.best_seasons = null; // clear out any legacy season-level override
-    if (newCategory === 'Camping') {
-      const townsOverrideInput = document.getElementById('edit-towns-override');
-      if (townsOverrideInput) fields.nearby_towns_override = townsOverrideInput.value.trim() || null;
-      fields.park_type = document.getElementById('edit-park-type').value.trim() || null;
-      fields.reservation_timing = document.getElementById('edit-reservation-timing').value.trim() || null;
-      const maxStayVal = document.getElementById('edit-max-nights-stay').value;
-      fields.max_nights_stay = maxStayVal === '' ? null : parseFloat(maxStayVal);
-      const maxYearVal = document.getElementById('edit-max-nights-year').value;
-      fields.max_nights_year = maxYearVal === '' ? null : parseFloat(maxYearVal);
-      const priceVal = document.getElementById('detail-price').value;
-      fields.price_usd = priceVal === '' ? null : parseFloat(priceVal);
-      const hookupsRaw = document.getElementById('detail-hookups').value;
-      fields.hookup_types = hookupsRaw.split(',').map(s => s.trim()).filter(Boolean);
-      fields.starlink_friendly = document.getElementById('detail-starlink').checked;
-      fields.good_for_hatch = document.getElementById('detail-hatch').checked;
-      fields.bookable = document.getElementById('detail-bookable').checked;
-    } else {
-      fields.nearby_towns_override = null;
-      fields.park_type = null;
-      fields.reservation_timing = null;
-      fields.max_nights_stay = null;
-      fields.max_nights_year = null;
-      fields.price_usd = null;
-      fields.hookup_types = [];
-      fields.starlink_friendly = null;
-      fields.good_for_hatch = null;
-      fields.bookable = null;
-    }
-    if (isHikeCombo(newCategory, fields.subcategory)) {
-      const hrVal = document.getElementById('edit-hike-rating').value;
-      fields.hike_rating = hrVal === '' ? null : parseFloat(hrVal);
-      const hlVal = document.getElementById('edit-hike-length').value;
-      fields.hike_length_miles = hlVal === '' ? null : parseFloat(hlVal);
-      fields.hike_difficulty = document.getElementById('edit-hike-difficulty').value || null;
-      fields.hike_route_type = document.getElementById('edit-hike-route-type').value.trim() || null;
-    } else {
-      fields.hike_rating = null;
-      fields.hike_length_miles = null;
-      fields.hike_difficulty = null;
-      fields.hike_route_type = null;
-    }
+    // Every field below is always read and saved as entered, regardless of category/type
+    // (per Laura's request) -- nothing here is gated or cleared based on what category or
+    // sub-category is selected.
+    const townsOverrideInput = document.getElementById('edit-towns-override');
+    if (townsOverrideInput) fields.nearby_towns_override = townsOverrideInput.value.trim() || null;
+    fields.park_type = document.getElementById('edit-park-type').value.trim() || null;
+    fields.reservation_timing = document.getElementById('edit-reservation-timing').value.trim() || null;
+    const maxStayVal = document.getElementById('edit-max-nights-stay').value;
+    fields.max_nights_stay = maxStayVal === '' ? null : parseFloat(maxStayVal);
+    const maxYearVal = document.getElementById('edit-max-nights-year').value;
+    fields.max_nights_year = maxYearVal === '' ? null : parseFloat(maxYearVal);
+    const priceVal = document.getElementById('detail-price').value;
+    fields.price_usd = priceVal === '' ? null : parseFloat(priceVal);
+    const hookupsRaw = document.getElementById('detail-hookups').value;
+    fields.hookup_types = hookupsRaw.split(',').map(s => s.trim()).filter(Boolean);
+    fields.starlink_friendly = document.getElementById('detail-starlink').checked;
+    fields.good_for_hatch = document.getElementById('detail-hatch').checked;
+    fields.bookable = document.getElementById('detail-bookable').checked;
+    const hrVal = document.getElementById('edit-hike-rating').value;
+    fields.hike_rating = hrVal === '' ? null : parseFloat(hrVal);
+    const hlVal = document.getElementById('edit-hike-length').value;
+    fields.hike_length_miles = hlVal === '' ? null : parseFloat(hlVal);
+    fields.hike_difficulty = document.getElementById('edit-hike-difficulty').value || null;
+    fields.hike_route_type = document.getElementById('edit-hike-route-type').value.trim() || null;
     const urlVal = document.getElementById('detail-url').value.trim();
     fields.url = urlVal || null;
     fields.notes = document.getElementById('detail-notes').value;
@@ -2331,17 +2323,20 @@ function populateDistanceSubcatChecks(category) {
   });
 }
 
+// Laura asked that every field be available no matter what category/type she's chosen while
+// adding a pin (she'd rather enter something and have it just save, than have it hidden until
+// she picks the "right" category) -- so these no longer hide anything; they're kept only for
+// the one cosmetic label swap (hikes use an "AllTrails link" label instead of "Website" one).
 function updateAddCampingChecksVisibility(category) {
-  const isCamp = category === 'Camping';
-  document.getElementById('add-camping-checks').classList.toggle('hidden', !isCamp);
+  document.getElementById('add-camping-checks').classList.remove('hidden');
   const onlyFields = document.getElementById('add-camping-only-fields');
-  if (onlyFields) onlyFields.classList.toggle('hidden', !isCamp);
+  if (onlyFields) onlyFields.classList.remove('hidden');
 }
 
 function updateAddHikeFieldsVisibility(category, subcategory) {
   const isHike = category === 'Things To Do' && subcategory === 'Hikes';
   const onlyFields = document.getElementById('add-hike-only-fields');
-  if (onlyFields) onlyFields.classList.toggle('hidden', !isHike);
+  if (onlyFields) onlyFields.classList.remove('hidden');
   const urlLabel = document.getElementById('add-url-label');
   if (urlLabel) urlLabel.textContent = isHike ? 'AllTrails (or other) link' : 'Website / booking URL';
 }
@@ -2400,6 +2395,11 @@ function openAddForm(editingPin, prefill) {
   document.getElementById('add-state').value = (source && source.state) || '';
   document.getElementById('add-price').value = (source && source.price_usd != null) ? source.price_usd : '';
   document.getElementById('add-hookups').value = (source && source.hookup_types) ? source.hookup_types.join(', ') : '';
+  document.getElementById('add-towns-override').value = (source && source.nearby_towns_override) || '';
+  document.getElementById('add-park-type').value = (source && source.park_type) || '';
+  document.getElementById('add-reservation-timing').value = (source && source.reservation_timing) || '';
+  document.getElementById('add-max-nights-stay').value = (source && source.max_nights_stay != null) ? source.max_nights_stay : '';
+  document.getElementById('add-max-nights-year').value = (source && source.max_nights_year != null) ? source.max_nights_year : '';
   document.getElementById('add-hike-rating').value = (source && source.hike_rating != null) ? source.hike_rating : '';
   document.getElementById('add-hike-length').value = (source && source.hike_length_miles != null) ? source.hike_length_miles : '';
   document.getElementById('add-hike-difficulty').value = (source && source.hike_difficulty) || '';
@@ -2482,9 +2482,13 @@ async function saveAddForm() {
   const subcats = CATEGORY_SUBCATS[category];
   const subcategory = subcats ? document.getElementById('add-subcategory').value : null;
   const isCampground = category === 'Camping';
-  const isHike = category === 'Things To Do' && subcategory === 'Hikes';
+  // Every field below is always available and always saved as entered, regardless of
+  // category/type (per Laura's request) -- nothing here is gated or cleared based on what
+  // category/subcategory is selected; it's simply up to her which fields she fills in.
   const priceVal = document.getElementById('add-price').value;
   const hookupsRaw = document.getElementById('add-hookups').value;
+  const maxStayVal = document.getElementById('add-max-nights-stay').value;
+  const maxYearVal = document.getElementById('add-max-nights-year').value;
   const hikeRatingVal = document.getElementById('add-hike-rating').value;
   const hikeLengthVal = document.getElementById('add-hike-length').value;
   const urlVal = document.getElementById('add-url').value.trim();
@@ -2501,17 +2505,22 @@ async function saveAddForm() {
     category: category,
     subcategory: subcategory,
     state: document.getElementById('add-state').value.trim() || null,
-    price_usd: isCampground ? (priceVal === '' ? null : parseFloat(priceVal)) : null,
-    hookup_types: isCampground ? hookupsRaw.split(',').map(s => s.trim()).filter(Boolean) : [],
+    price_usd: priceVal === '' ? null : parseFloat(priceVal),
+    hookup_types: hookupsRaw.split(',').map(s => s.trim()).filter(Boolean),
+    nearby_towns_override: document.getElementById('add-towns-override').value.trim() || null,
+    park_type: document.getElementById('add-park-type').value.trim() || null,
+    reservation_timing: document.getElementById('add-reservation-timing').value.trim() || null,
+    max_nights_stay: maxStayVal === '' ? null : parseFloat(maxStayVal),
+    max_nights_year: maxYearVal === '' ? null : parseFloat(maxYearVal),
     url: urlVal || null,
     notes: document.getElementById('add-notes').value || null,
-    starlink_friendly: isCampground ? document.getElementById('add-starlink').checked : null,
-    good_for_hatch: isCampground ? document.getElementById('add-hatch').checked : null,
-    bookable: isCampground ? document.getElementById('add-bookable').checked : null,
-    hike_rating: isHike ? (hikeRatingVal === '' ? null : parseFloat(hikeRatingVal)) : null,
-    hike_length_miles: isHike ? (hikeLengthVal === '' ? null : parseFloat(hikeLengthVal)) : null,
-    hike_difficulty: isHike ? (document.getElementById('add-hike-difficulty').value || null) : null,
-    hike_route_type: isHike ? (document.getElementById('add-hike-route-type').value.trim() || null) : null,
+    starlink_friendly: document.getElementById('add-starlink').checked,
+    good_for_hatch: document.getElementById('add-hatch').checked,
+    bookable: document.getElementById('add-bookable').checked,
+    hike_rating: hikeRatingVal === '' ? null : parseFloat(hikeRatingVal),
+    hike_length_miles: hikeLengthVal === '' ? null : parseFloat(hikeLengthVal),
+    hike_difficulty: document.getElementById('add-hike-difficulty').value || null,
+    hike_route_type: document.getElementById('add-hike-route-type').value.trim() || null,
     is_campground: isCampground,
     visited: existing ? existing.visited : (isCampground ? false : null),
     done: existing ? existing.done : (!isCampground ? false : null),
@@ -2725,6 +2734,17 @@ function init() {
   initMap();
 
   document.getElementById('search-box').addEventListener('input', e => { filters.search = e.target.value.toLowerCase(); applyFilters(); });
+  // Pressing Enter while a search narrows things down to exactly one pin already in her
+  // directory opens it directly, instead of leaving her to find and click it on the map.
+  // With no match, or still more than one, Enter does nothing special (keeps filtering as-is).
+  document.getElementById('search-box').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const matches = currentlyMatchingPins();
+    if (matches.length === 1) {
+      const p = effectivePin(matches[0]);
+      openDetail(p.id);
+    }
+  });
   document.getElementById('filter-starlink').addEventListener('change', e => { filters.starlink = e.target.checked; applyFilters(); });
   document.getElementById('filter-hatch').addEventListener('change', e => { filters.hatch = e.target.checked; applyFilters(); });
   document.getElementById('filter-bookable').addEventListener('change', e => { filters.bookableOnly = e.target.checked; applyFilters(); });
